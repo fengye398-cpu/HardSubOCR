@@ -1,0 +1,57 @@
+# Runtime and external distributions (not part of the source repository)
+/runtime/
+/CrispEmbed/
+/ffmpeg/
+/redist/
+/videosubfinder-cli-windows-x64/
+/测试视频/
+
+# Local development outputs and private data
+/backup/
+/experiments/
+/ocr_projects/
+/使用说明.txt
+/docs/OCR模型升级与多语言开发计划.md
+/docs/Qwen_GLM模型对比_20261226.zip
+/docs/VSE风格非字幕过滤测试报告.md
+/docs/回归测试记录.md
+/docs/模型对比测试与选型封存_20261226.md
+/docs/韩语兼容说明_20261226.md
+/src/data/
+/src/regression/regression_srt_cases.json
+/src/regression/regression_srt_baseline.json
+
+# Python and editor artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.venv/
+.idea/
+.vscode/
+*.swp
+
+# OS artifacts
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Binary/model/media artifacts
+*.exe
+*.dll
+*.gguf
+*.onnx
+*.pt
+*.pth
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.wmv
+*.webm
+*.zip
+*.7z
+*.rar
+*.log
+*.tmp

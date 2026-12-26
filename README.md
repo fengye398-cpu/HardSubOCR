@@ -1,0 +1,238 @@
+# HardSubOCR
+
+把视频里的**烧录硬字幕**提取成 SRT 的本地 OCR 工具。
+
+- 支持中文、日文、英文、韩文硬字幕
+- 使用 [VideoSubFinder](https://sourceforge.net/projects/videosubfinder/) 提取字幕画面
+- 使用 [CrispEmbed](https://github.com/CrispStrobe/CrispEmbed) + GLM-OCR Q8 识别
+- 全程本地处理，不上传视频、不联网
+- 仅依赖 Python 标准库；外部程序单独准备
+
+当前开源版本：**0.1.0**
+许可证：**Apache-2.0**
+
+## 功能
+
+- 单视频交互式处理
+- 批量处理字幕位置一致的视频
+- 按语言审查字幕：中文、日文、英文、韩文
+- 清理异常字幕、近似重复字幕、制作人员信息
+- 自动拆行并生成检查报告
+- 不修改源视频文件
+- 最终只输出一个 SRT；不会覆盖已有的同名或同语言 SRT
+- 运行缓存自动清理，默认保留最近 5 个项目 / 5120 MB 数据
+
+## 重要说明：本仓库不包含的东西
+
+以下内容**不在 Git 仓库中**，需要自行获取并放到约定位置：
+
+```text
+CrispEmbed/
+  crispembed-server.exe
+  models/glm-ocr-q8_0.gguf
+
+ffmpeg/
+  ffmpeg.exe
+
+videosubfinder-cli-windows-x64/
+  VideoSubFinderCli.exe
+  settings/general_high_recall.cfg
+
+runtime/                         可选：便携 Python 运行时
+```
+
+测试视频、模型权重、OCR 结果、实验数据和个人运行记录也不在仓库中。
+
+这些外部组件的版权和许可证归各自作者所有，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [licenses/](licenses/)。
+
+## 环境要求
+
+- Windows 10 / Windows 11 64 位
+- Python 3.10 或更高版本
+- 如果要使用 GPU 加速，需要可用的 Vulkan 显卡驱动
+- FFmpeg（字幕画面提取和 AV1 格式转换需要）
+- 完整的外部组件目录结构（见上文）
+
+没有 Vulkan 时，CrispEmbed 会尝试使用 CPU，但速度会明显变慢。
+
+## 仓库结构
+
+```text
+src/
+  entry/
+    hardsub_ocr_console.py       单视频入口
+    hardsub_ocr_batch.py         批量入口
+  ocr/
+    vsf_glm_ocr.py               VideoSubFinder 画面 + CrispEmbed OCR
+  srt/
+    srt_bilingual_review.py      语言审查和逐行审查
+    srt_outlier_filter.py        异常字幕清理
+    srt_duplicate_merge.py       近似重复字幕合并
+    srt_credit_cleanup.py        制作信息清理
+    srt_autosplit.py             自动拆行
+  regression/
+    srt_regression_check.py      SRT 回归检查
+    README.md                    回归检查配置说明
+
+docs/
+  USAGE.md                       详细使用说明
+  ARCHITECTURE.md                工作流与模块说明
+  TESTING.md                     测试说明
+
+licenses/                        第三方许可证和声明
+开始OCR.bat                      单视频 Windows 启动器
+开始批量OCR.bat                  批量 Windows 启动器
+```
+
+## 快速开始
+
+### 1. 准备外部组件
+
+把外部程序放到仓库根目录：
+
+```text
+<repo>/
+  CrispEmbed/
+  ffmpeg/
+  videosubfinder-cli-windows-x64/
+```
+
+也可以只设置环境变量，不必搬目录：
+
+```powershell
+$env:HARDSUB_CRISPEMBED = "D:\path\to\CrispEmbed"
+$env:HARDSUB_FFMPEG = "D:\path\to\ffmpeg.exe"
+```
+
+`VideoSubFinder` 目前固定从仓库根目录的 `videosubfinder-cli-windows-x64\VideoSubFinderCli.exe` 查找。
+
+### 2. 运行单视频
+
+使用系统 Python：
+
+```powershell
+python src/entry/hardsub_ocr_console.py "video.mp4"
+```
+
+如果仓库里有便携 Python：
+
+```powershell
+.\runtime\python.exe src\entry\hardsub_ocr_console.py "video.mp4"
+```
+
+也可以把视频拖到 `开始OCR.bat` 上运行。
+
+### 3. 运行批量处理
+
+```powershell
+python src/entry/hardsub_ocr_batch.py "folder-or-video1" "folder-or-video2"
+```
+
+批量模式要求所有视频字幕位置一致，只在第一个视频确认一次裁剪区域。
+
+### 4. 查看版本
+
+```powershell
+python src/entry/hardsub_ocr_console.py --version
+```
+
+## 常用参数
+
+```text
+--version              显示 HardSubOCR 版本
+--crop 上,下,左,右      直接指定有效裁剪区域，跳过交互式选择
+--no-reveal            完成后不打开输出目录
+--no-overlap           关闭提取与 OCR 并行，便于排查问题
+```
+
+## 输出位置
+
+单个视频处理后：
+
+- 最终 SRT 保存在**视频所在目录**，与视频同名；
+- 如果视频目录已有同名 `.srt` 或语言标记 SRT，新输出会加时间戳，绝不覆盖旧文件；
+- 检查报告、原始结果、自动拆行文件和运行日志保存在：
+
+```text
+ocr_projects\run_<时间>_<编号>\
+```
+
+例如：
+
+```text
+review.txt
+raw.srt
+_autosplit.srt
+_autosplit_changes.txt
+pre_autosplit.srt
+```
+
+自动拆行结果会应用到最终 SRT。
+
+## 语言和格式
+
+支持：
+
+- 中文
+- 日文
+- 英文
+- 韩文（低频兼容；不做韩语自动拆行）
+
+只识别画面中烧录的字幕；独立的 `.srt`、`.ass`、`.vtt` 字幕轨不会被自动读取。
+
+输入视频格式取决于 VideoSubFinder 和 FFmpeg。当前环境实测可用：
+
+```text
+H.264: MP4 / MKV / MOV / AVI / M4V / TS / FLV
+HEVC / H.265: MP4
+VP9: WebM
+MPEG-4: MP4
+MPEG-2: MPG
+WMV2: WMV / ASF
+AV1: 自动转 H.264 后处理
+```
+
+## 限制
+
+- 硬字幕 OCR 的质量取决于字幕清晰度、字体、背景和视频分辨率；
+- 韩语是低频兼容，不保证和中文/日文/英文同等质量；
+- 不提供自动删除非字幕画面的通用模型，异常清理依赖字幕语言分布和规则；
+- 本仓库不包含测试视频和模型，回归门禁需要自行准备测试材料；
+- 目前只支持 Windows。
+
+## 测试
+
+回归检查脚本在：
+
+```text
+src/regression/srt_regression_check.py
+```
+
+公开仓库不包含私有测试视频、测试参考 SRT、用例配置和基线文件。配置方式见 [docs/TESTING.md](docs/TESTING.md)。
+
+基础语法检查：
+
+```powershell
+python -m compileall src
+```
+
+## 许可证
+
+本项目代码采用 [Apache License 2.0](LICENSE)。
+
+外部程序和模型不属于本仓库代码，不随本仓库分发：
+
+- CrispEmbed：MIT 及其他第三方许可证，见 [licenses/CrispEmbed/](licenses/CrispEmbed/)
+- GLM-OCR：Apache-2.0，见 [licenses/GLM-OCR/](licenses/GLM-OCR/)
+- FFmpeg：当前使用的构建为 GPLv3，见 [licenses/FFmpeg/](licenses/FFmpeg/)
+- VideoSubFinder：GPLv2，见 [licenses/VideoSubFinder/](licenses/VideoSubFinder/)
+- Python：PSF License，见 [licenses/Python/](licenses/Python/)
+
+详细说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 致谢
+
+- [VideoSubFinder](https://sourceforge.net/projects/videosubfinder/)
+- [CrispEmbed](https://github.com/CrispStrobe/CrispEmbed)
+- [GLM-OCR](https://github.com/zai-org/GLM-OCR)
+- [FFmpeg](https://ffmpeg.org/)
