@@ -21,7 +21,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SRC_DIR = SCRIPT_DIR.parent
@@ -649,6 +649,7 @@ def run_workflow(
         return 1
 
     say("=" * 60)
+    say(f" HardSubOCR {APP_VERSION}")
     say(" 硬字幕 OCR（VideoSubFinder + CrispEmbed GLM-OCR）")
     say(f" 输入视频: {video}")
     say(f" FFmpeg: {ffmpeg}")

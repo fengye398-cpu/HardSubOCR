@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from hardsub_ocr_console import (
+    APP_VERSION,
     choose_crop,
     format_duration,
     make_workdir,
@@ -125,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:
                 pass
 
+    say(f"HardSubOCR {APP_VERSION} - 批量 OCR")
     raw_paths = get_video_paths(sys.argv[1:] if argv is None else argv)
     if not raw_paths:
         error("未提供视频文件或文件夹。")
