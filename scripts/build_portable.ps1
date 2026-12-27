@@ -148,7 +148,6 @@ HardSubOCR $version Windows x64 便携版
 ========================================
 
 项目地址: https://github.com/fengye398-cpu/HardSubOCR
-最新版下载: https://github.com/fengye398-cpu/HardSubOCR/releases
 
 系统要求：
 - Windows 10 / Windows 11 64 位；不支持 macOS / Linux。
@@ -173,7 +172,7 @@ $ffmpegLine
    runtime\python.exe src\entry\hardsub_ocr_console.py video.mp4
 
 说明：
-- 每次运行会显示 HardSubOCR 版本号、项目地址和最新版下载地址。
+- 每次运行会显示 HardSubOCR 版本号和项目地址。
 - 默认包布局下支持中文安装目录；启动前会预检 CrispEmbed/GLM-OCR 模型。
 - 如果模型预检失败，程序会在字幕提取前停止，不会处理整部视频。
 $ffmpegNote
