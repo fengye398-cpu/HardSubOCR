@@ -260,6 +260,11 @@ HardSubOCR $version Windows x64 便携版
             (Join-Path $stage 'src\ocr\vsf_glm_ocr.py') `
             --check-model -o $preflightOutput
         if ($LASTEXITCODE -ne 0) {
+            foreach ($path in @($zip, $hashFile)) {
+                if (Test-Path -LiteralPath $path) {
+                    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+                }
+            }
             Fail "便携包模型预检失败。日志: $preflightLog"
         }
         foreach ($path in @($preflightOutput, $preflightLog)) {
