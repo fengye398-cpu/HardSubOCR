@@ -62,6 +62,12 @@ dist\HardSubOCR-<VERSION>-portable-win64.zip.sha256
 
 压缩包仍会检查必需文件和禁止分发的内部文件。
 
+如果当前 `dist` 里的包正被压缩软件或资源管理器占用，可以改输出目录：
+
+```powershell
+.\一键压缩分发包.bat -OutputDirectory D:\HardSubOCR-dist
+```
+
 如果系统已经安装了 FFmpeg，可以生成不带 FFmpeg 的精简包：
 
 ```powershell

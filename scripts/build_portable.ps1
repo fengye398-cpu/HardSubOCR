@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$SkipPreflight,
-    [switch]$WithoutFFmpeg
+    [switch]$WithoutFFmpeg,
+    [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,7 +57,11 @@ try {
         }
     }
 
-    $dist = Join-Path $root 'dist'
+    if ($OutputDirectory) {
+        $dist = [System.IO.Path]::GetFullPath($OutputDirectory)
+    } else {
+        $dist = Join-Path $root 'dist'
+    }
     $folderName = "HardSubOCR-$version-portable-win64"
     $stage = Join-Path $dist $folderName
     $zip = Join-Path $dist ($folderName + '.zip')
