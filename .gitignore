@@ -10,6 +10,9 @@
 /backup/
 /experiments/
 /ocr_projects/
+/dist/
+/HardSubOCR-*-portable-win64/
+/*.sha256
 /使用说明.txt
 /docs/OCR模型升级与多语言开发计划.md
 /docs/Qwen_GLM模型对比_20261226.zip
