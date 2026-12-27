@@ -59,6 +59,8 @@ FFMPEG
 
 实际路径会在运行时打印。
 
+便携包默认包含 `ffmpeg\ffmpeg.exe`。如果系统已经安装 FFmpeg，可以删除便携包里的 `ffmpeg` 目录以减小体积；删除后必须设置 `HARDSUB_FFMPEG`，或者确保 `ffmpeg` 在系统 PATH 中，否则程序会在开始处理前报错退出。打包脚本支持用 `-WithoutFFmpeg` 直接生成不含 FFmpeg 的便携包。
+
 ### CrispEmbed
 
 优先读取：

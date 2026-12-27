@@ -52,7 +52,7 @@ runtime/                         可选：便携 Python 运行时
 - Windows 10 / Windows 11 64 位
 - Python 3.10 或更高版本
 - 如果要使用 GPU 加速，需要可用的 Vulkan 显卡驱动
-- FFmpeg（字幕画面提取和 AV1 格式转换需要）
+- FFmpeg（字幕画面提取和 AV1 格式转换需要）。便携包默认附带 `ffmpeg/`；如果系统已有 FFmpeg，可以删除该目录，并设置 `HARDSUB_FFMPEG` 或确保 `ffmpeg` 在 PATH 中
 - 完整的外部组件目录结构（见上文）
 
 没有 Vulkan 时，CrispEmbed 会尝试使用 CPU，但速度会明显变慢。

@@ -1,5 +1,6 @@
 ﻿param(
-    [switch]$SkipPreflight
+    [switch]$SkipPreflight,
+    [switch]$WithoutFFmpeg
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +46,9 @@ try {
         'videosubfinder-cli-windows-x64',
         'redist'
     )
+    if ($WithoutFFmpeg) {
+        $components = @($components | Where-Object { $_ -ne 'ffmpeg' })
+    }
     foreach ($component in $components) {
         $componentPath = Join-Path $root $component
         if (-not (Test-Path -LiteralPath $componentPath -PathType Container)) {
@@ -66,9 +70,11 @@ try {
     }
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
+    $ffmpegMode = if ($WithoutFFmpeg) { '不包含，使用系统 FFmpeg' } else { '包含（可删除，改用系统 FFmpeg）' }
     Write-Host '============================================================'
     Write-Host " HardSubOCR 便携发行包"
     Write-Host " 版本: $version"
+    Write-Host " FFmpeg: $ffmpegMode"
     Write-Host " 输出: $dist"
     Write-Host '============================================================'
 
@@ -122,14 +128,24 @@ try {
         -ErrorAction SilentlyContinue |
         Remove-Item -Force -ErrorAction SilentlyContinue
 
+    $ffmpegLine = if ($WithoutFFmpeg) {
+        '- ffmpeg/                           未包含（使用系统 FFmpeg，见下方说明）'
+    } else {
+        '- ffmpeg/                           FFmpeg（系统已有 FFmpeg 时可删除）'
+    }
+    $ffmpegNote = if ($WithoutFFmpeg) {
+        '- 本包未包含 FFmpeg。运行前请设置 HARDSUB_FFMPEG 指向 ffmpeg.exe，或把 ffmpeg 加入系统 PATH。'
+    } else {
+        '- 本包包含 FFmpeg。如果系统已经安装 FFmpeg，可以删除 ffmpeg 目录以减小体积；删除后请设置 HARDSUB_FFMPEG，或把 ffmpeg 加入系统 PATH。'
+    }
     $note = @"
 HardSubOCR $version Windows x64 便携版
 ========================================
 
-本包由源码仓库自动构建，已包含运行所需组件：
+本包由源码仓库自动构建，包含以下组件：
 - runtime/                          便携 Python
 - CrispEmbed/                       CrispEmbed server 与 GLM-OCR Q8 模型
-- ffmpeg/                           FFmpeg
+$ffmpegLine
 - videosubfinder-cli-windows-x64/   VideoSubFinder CLI
 - redist/                           VC++ 运行库
 
@@ -144,7 +160,8 @@ HardSubOCR $version Windows x64 便携版
 - 每次运行会显示 HardSubOCR 版本号。
 - 默认包布局下支持中文安装目录；启动前会预检 CrispEmbed/GLM-OCR 模型。
 - 如果模型预检失败，程序会在字幕提取前停止，不会处理整部视频。
-- 不要删除 CrispEmbed、ffmpeg、runtime、videosubfinder-cli-windows-x64 目录。
+$ffmpegNote
+- 不要删除 CrispEmbed、runtime、videosubfinder-cli-windows-x64 等必需组件。
 - 本包不包含测试视频、实验日志和内部开发文档。
 - 外部组件许可证见 THIRD_PARTY_NOTICES.md 和 licenses/。
 "@
@@ -160,12 +177,14 @@ HardSubOCR $version Windows x64 便携版
         '便携版说明.txt',
         'CrispEmbed\crispembed-server.exe',
         'CrispEmbed\models\glm-ocr-q8_0.gguf',
-        'ffmpeg\ffmpeg.exe',
         'videosubfinder-cli-windows-x64\VideoSubFinderCli.exe',
         'videosubfinder-cli-windows-x64\settings\general_high_recall.cfg',
         'runtime\python.exe',
         'redist\vc_redist.x64.exe'
     )
+    if (-not $WithoutFFmpeg) {
+        $required += 'ffmpeg\ffmpeg.exe'
+    }
     $missing = @()
     foreach ($relative in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative))) {
@@ -177,27 +196,18 @@ HardSubOCR $version Windows x64 便携版
     }
 
     Write-Host '[4/5] 构建压缩包...'
-    $tar = Get-Command tar.exe -ErrorAction SilentlyContinue
-    if ($tar) {
-        Push-Location -LiteralPath $dist
-        try {
-            & $tar.Source -a -c -f $zip $folderName
-            if ($LASTEXITCODE -ne 0) {
-                Fail 'tar 压缩失败。'
-            }
-        } finally {
-            Pop-Location
-        }
-    } else {
-        Compress-Archive -LiteralPath $stage -DestinationPath $zip `
-            -CompressionLevel Optimal -Force
-    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $stage,
+        $zip,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $true
+    )
 
     if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) {
         Fail '压缩包没有生成。'
     }
 
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
     try {
         $names = @($archive.Entries | ForEach-Object { $_.FullName })

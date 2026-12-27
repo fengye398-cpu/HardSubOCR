@@ -60,3 +60,11 @@ dist\HardSubOCR-<VERSION>-portable-win64.zip.sha256
 ```
 
 压缩包仍会检查必需文件和禁止分发的内部文件。
+
+如果系统已经安装了 FFmpeg，可以生成不带 FFmpeg 的精简包：
+
+```powershell
+.\一键压缩分发包.bat -WithoutFFmpeg
+```
+
+这种包不包含 `ffmpeg\ffmpeg.exe`，运行前需要设置 `HARDSUB_FFMPEG` 或确保 `ffmpeg` 在系统 PATH 中。默认包仍然包含 FFmpeg；也可以手动删除包内的 `ffmpeg` 目录。
