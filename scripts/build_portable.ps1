@@ -142,6 +142,14 @@ try {
 HardSubOCR $version Windows x64 便携版
 ========================================
 
+系统要求：
+- Windows 10 / Windows 11 64 位；不支持 macOS / Linux。
+- 支持 Vulkan 的显卡及驱动；CrispEmbed 使用 Vulkan，不是 CUDA。
+- 本机 RTX 3050 Laptop 4GB 显存实测可运行；大裁剪/全屏图片可能显存不足，建议 8GB 以上显存更稳妥。
+- 建议 16GB 内存、4 核以上 CPU、SSD，至少 10GB 可用空间；处理长视频建议预留 15–20GB。
+- CPU 回退速度很慢，不建议日常使用。
+- 本包已包含 Python、VideoSubFinder、CrispEmbed、GLM-OCR Q8 模型和 VC++ 运行库，无需单独安装 Python 或联网。
+
 本包由源码仓库自动构建，包含以下组件：
 - runtime/                          便携 Python
 - CrispEmbed/                       CrispEmbed server 与 GLM-OCR Q8 模型
@@ -164,6 +172,16 @@ $ffmpegNote
 - 不要删除 CrispEmbed、runtime、videosubfinder-cli-windows-x64 等必需组件。
 - 本包不包含测试视频、实验日志和内部开发文档。
 - 外部组件许可证见 THIRD_PARTY_NOTICES.md 和 licenses/。
+
+本机实测环境与耗时参考：
+- 配置：Windows 10 专业版 22H2 / Intel i5-11400H 6核12线程 / 16GB / RTX 3050 Laptop 4GB / NVMe SSD / Python 3.10.10。
+- 实测总耗时（拖拽→最终 SRT，含预览确认等待）：
+  1:58:59 访谈（720p，约3825条字幕）：19:12
+  24:45 动画/剧集（368p–720p）：4:34–5:34
+  10:15 韩语动画（720p）：3:01–5:48
+  5:12 动画（1080p，47条字幕）：1:24–2:38
+- 估算（正常对话、默认裁剪、720p–1080p，偏保守）：30分钟约6–12分钟；1小时约12–24分钟；2小时约24–48分钟（本次实测19分钟）；3小时约36–72分钟。长视频样本为720p，1080p长视频可能更慢。
+- 实际速度受字幕密度、分辨率、裁剪区域、GPU/驱动和后台负载影响；配置较低或字幕密集时会更慢。
 "@
     [System.IO.File]::WriteAllText(
         (Join-Path $stage '便携版说明.txt'),

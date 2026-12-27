@@ -13,12 +13,15 @@
 
 ## 2. 环境
 
-- Windows 10 / Windows 11 64 位
-- Python 3.10+
-- FFmpeg
-- VideoSubFinder CLI
-- CrispEmbed 服务端
-- GLM-OCR Q8 模型
+- Windows 10 / Windows 11 64 位；不支持 macOS / Linux
+- 支持 Vulkan 的显卡及驱动；本机 RTX 3050 Laptop 4GB 实测可运行，建议 8GB 以上显存
+- 建议 16GB 内存、4 核以上 CPU、SSD，至少 10GB 可用空间（长视频建议 15–20GB）
+- Python 3.10+（源码运行需要；便携包已自带）
+- FFmpeg（便携包已自带；系统已有 FFmpeg 时可省略）
+- VideoSubFinder CLI、CrispEmbed 服务端、GLM-OCR Q8 模型
+- CrispEmbed 使用 Vulkan，不是 CUDA；CPU 回退速度很慢，不建议日常使用
+
+本机实测环境和耗时表见 README 的“本机实测环境与耗时参考”：2 小时视频实测约 19 分钟，24 分钟动画约 4.5–5.5 分钟；正常对话、默认裁剪、720p–1080p 可按视频时长的 0.2–0.4 倍预留。长视频样本为 720p，1080p 长视频可能更慢。
 
 外部组件不随仓库分发。推荐放到：
 
