@@ -210,7 +210,7 @@ $ffmpegNote
 
     $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        $names = @($archive.Entries | ForEach-Object { $_.FullName })
+        $names = @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' })
     } finally {
         $archive.Dispose()
     }
