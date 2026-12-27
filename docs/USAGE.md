@@ -90,6 +90,25 @@ models\glm-ocr-q8_0.gguf
 <repo>\videosubfinder-cli-windows-x64\settings\general_high_recall.cfg
 ```
 
+### 中文路径兼容
+
+CrispEmbed 的原生代码不能可靠处理中文绝对路径。程序现在会：
+
+- 以 CrispEmbed 目录为工作目录；
+- 把模型路径改成相对路径后启动 server；
+- 发送 OCR 请求时把图片绝对路径转换成相对路径；
+- 如果相对路径本身仍包含非 ASCII 字符，则在请求前报错。
+
+因此默认包布局下，可以把整个程序放在中文目录（例如 `D:\下载\HardSubOCR`）中使用。
+
+以下情况仍可能无法转换：
+
+- CrispEmbed 和图片目录在不同盘符；
+- 自定义的 `CrispEmbed` 目录或 `ocr_projects` 子目录中有中文；
+- 模型文件名被改成非 ASCII 名称。
+
+这些情况下程序会给出明确错误，而不会继续处理全部图片。
+
 ## 4. 运行
 
 ### 单视频
@@ -201,6 +220,8 @@ pre_autosplit.srt
 
 ```text
 视频
+  → 裁剪/预览确认
+  → CrispEmbed/GLM-OCR 模型预检
   → VideoSubFinder 高召回提取字幕画面
   → CrispEmbed + GLM-OCR 识别
   → 语言审查 / 换行报告
@@ -210,6 +231,8 @@ pre_autosplit.srt
   → 自动拆行
   → 最终 SRT
 ```
+
+模型预检在字幕提取开始前完成；如果 CrispEmbed 或模型不可用，程序会立即停止并保留预检日志，不会启动 VideoSubFinder。
 
 提取和 OCR 默认并行执行。遇到异常时可以在单视频命令末尾加：
 

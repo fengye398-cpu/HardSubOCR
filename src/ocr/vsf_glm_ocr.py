@@ -12,6 +12,9 @@ This script uses a separately installed CrispEmbed server and keeps it alive
 for the whole folder, so the GLM-OCR model is loaded only once.
 CrispEmbed is not bundled in this repository. Set HARDSUB_CRISPEMBED (or
 CRISPEMBED_DIR), or place it at <repo>/CrispEmbed.
+The model and image arguments passed to the native server are relative to the
+server working directory, which keeps Chinese installation paths working.
+Use --check-model to start the server, probe the model, and exit.
 It only uses the Python standard library.
 """
 from __future__ import annotations
@@ -21,10 +24,13 @@ import json
 import os
 import re
 import socket
+import struct
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 TIME_RE = re.compile(
@@ -37,6 +43,71 @@ CRISP_ENV = os.environ.get("HARDSUB_CRISPEMBED") or os.environ.get("CRISPEMBED_D
 CRISP_DIR = Path(CRISP_ENV).expanduser() if CRISP_ENV else ROOT_DIR / "CrispEmbed"
 DEFAULT_SERVER = CRISP_DIR / "crispembed-server.exe"
 DEFAULT_MODEL = CRISP_DIR / "models" / "glm-ocr-q8_0.gguf"
+
+
+class NativePathError(RuntimeError):
+    """Raised when a path cannot be passed safely to the native OCR server."""
+
+
+class OcrUnavailableError(RuntimeError):
+    """Raised when the OCR server reports that its model is unavailable."""
+
+
+def native_path(path: Path, base_dir: Path) -> str:
+    """Return a path relative to the native server's working directory.
+
+    CrispEmbed's native code does not consistently handle non-ASCII absolute
+    paths on Windows.  Model and image names in the default layout are ASCII,
+    so making them relative to the server's working directory avoids the
+    problem even when the installed application lives under a Chinese folder.
+    """
+    try:
+        relative = os.path.relpath(str(path), str(base_dir))
+    except ValueError:
+        relative = str(path)
+    if not relative.isascii():
+        raise NativePathError(
+            "CrispEmbed 无法处理该非 ASCII 路径: "
+            f"{relative}（原始路径: {path}）"
+        )
+    return relative.replace("\\", "/")
+
+
+def write_probe_png(path: Path, width: int = 640, height: int = 480) -> None:
+    """Write a small valid white PNG used for model-load preflight."""
+    row = b"\x00" + (b"\xff" * width * 3)
+    raw = row * height
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        )
+
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(
+            b"IHDR",
+            struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0),
+        )
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
+
+
+def print_server_log_tail(log_path: Path, limit: int = 30) -> None:
+    try:
+        lines = log_path.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
+    except OSError:
+        return
+    if lines:
+        print(f"[服务端日志] {log_path}")
+        print("\n".join(lines[-limit:]))
 
 
 def parse_timestamp_groups(groups) -> tuple[float, float]:
@@ -180,17 +251,36 @@ def wait_for_server(process: subprocess.Popen, port: int, timeout: float, log_pa
     raise RuntimeError(f"CrispEmbed server did not become ready within {timeout:.0f}s")
 
 
-def ocr_image(port: int, image: Path, timeout: float) -> str:
-    body = json.dumps({"image": str(image).replace("\\", "/")}).encode("utf-8")
+def ocr_image(
+    port: int,
+    image: Path,
+    timeout: float,
+    base_dir: Path,
+) -> str:
+    image_arg = native_path(image, base_dir)
+    body = json.dumps({"image": image_arg}).encode("utf-8")
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}/ocr/model",
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        raw = response.read().decode("utf-8", errors="replace")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 503:
+            raise OcrUnavailableError(
+                "CrispEmbed OCR 服务不可用（HTTP 503），"
+                "模型可能未加载"
+            ) from exc
+        raise
     payload = json.loads(raw)
-    return str(payload.get("latex") or payload.get("text") or payload.get("full_text") or "").strip()
+    return str(
+        payload.get("latex")
+        or payload.get("text")
+        or payload.get("full_text")
+        or ""
+    ).strip()
 
 
 def clean_ocr_text(text: str) -> str:
@@ -268,6 +358,7 @@ def process_ordered(
     port: int,
     images: list[tuple[float, float, Path]],
     timeout: float,
+    base_dir: Path,
 ) -> tuple[list[dict], float, int]:
     raw_entries: list[dict] = []
     request_seconds = 0.0
@@ -278,7 +369,9 @@ def process_ordered(
             continue
         started = time.perf_counter()
         try:
-            text = clean_ocr_text(ocr_image(port, path, timeout))
+            text = clean_ocr_text(ocr_image(port, path, timeout, base_dir))
+        except (NativePathError, OcrUnavailableError):
+            raise
         except Exception as exc:
             print(f"[失败] {path.name}: {exc}")
             failed += 1
@@ -300,6 +393,7 @@ def process_watch(
     images_dir: Path,
     done_marker: Path,
     timeout: float,
+    base_dir: Path,
 ) -> tuple[list[dict], float, int]:
     """OCR new images while VideoSubFinder is still generating them.
 
@@ -351,7 +445,11 @@ def process_watch(
                 attempts[path] = attempts.get(path, 0) + 1
                 started = time.perf_counter()
                 try:
-                    text = clean_ocr_text(ocr_image(port, path, timeout))
+                    text = clean_ocr_text(
+                        ocr_image(port, path, timeout, base_dir)
+                    )
+                except (NativePathError, OcrUnavailableError):
+                    raise
                 except Exception as exc:
                     print(f"[失败] {path.name}: {exc}")
                     failed += 1
@@ -384,8 +482,13 @@ def process_watch(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("images", help="VideoSubFinder RGBImages folder")
+    parser.add_argument("images", nargs="?", help="VideoSubFinder RGBImages folder")
     parser.add_argument("-o", "--output", help="Output .srt path")
+    parser.add_argument(
+        "--check-model",
+        action="store_true",
+        help="Only start CrispEmbed, verify the OCR model, then exit",
+    )
     parser.add_argument(
         "--server",
         default=str(DEFAULT_SERVER),
@@ -405,10 +508,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--keep-server-log", action="store_true", help="Keep the server log file")
     args = parser.parse_args(argv)
 
-    images_dir = Path(args.images).expanduser().resolve()
+    check_model = args.check_model
+    if not check_model and not args.images:
+        print("[错误] 缺少 VideoSubFinder RGBImages 文件夹")
+        return 1
+    if check_model and not args.output:
+        print("[错误] --check-model 需要 -o/--output 指定日志路径前缀")
+        return 1
+
+    images_dir = (
+        Path(args.images).expanduser().resolve()
+        if args.images
+        else None
+    )
     watch_done = (
         Path(args.watch_done).expanduser().resolve()
-        if args.watch_done
+        if args.watch_done and not check_model
         else None
     )
     stats_path = (
@@ -416,7 +531,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.stats_file
         else None
     )
-    if watch_done is None and not images_dir.is_dir():
+    if not check_model and watch_done is None and not images_dir.is_dir():
         print(f"[错误] 文件夹不存在: {images_dir}")
         return 1
 
@@ -430,11 +545,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"[OCR模型] {model}")
 
-    output = Path(args.output).expanduser().resolve() if args.output else images_dir.parent / "glm_ocr.srt"
+    if args.output:
+        output = Path(args.output).expanduser().resolve()
+    elif images_dir is not None:
+        output = images_dir.parent / "glm_ocr.srt"
+    else:
+        print("[错误] 缺少 -o/--output")
+        return 1
     output.parent.mkdir(parents=True, exist_ok=True)
 
     images: list[tuple[float, float, Path]] = []
-    if watch_done is None:
+    if not check_model and watch_done is None:
         images = scan_images(images_dir)
         if args.limit > 0:
             images = images[: args.limit]
@@ -442,20 +563,27 @@ def main(argv: list[str] | None = None) -> int:
             print("[错误] 没有找到带时间戳的 VideoSubFinder 图片")
             return 1
 
+    server_cwd = server.parent
+    try:
+        model_arg = native_path(model, server_cwd)
+    except NativePathError as exc:
+        print(f"[错误] {exc}")
+        return 2
+
     port = free_port()
     log_path = output.with_suffix(output.suffix + ".server.log")
     server_log = open(log_path, "w", encoding="utf-8", errors="replace")
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
     command = [
         str(server),
-        "--ocr", str(model),
+        "--ocr", model_arg,
         "--host", "127.0.0.1",
         "--port", str(port),
     ]
     print(f"[启动] GLM-OCR server (port {port}) ...")
     process = subprocess.Popen(
         command,
-        cwd=str(server.parent),
+        cwd=str(server_cwd),
         stdout=server_log,
         stderr=subprocess.STDOUT,
         creationflags=flags,
@@ -466,19 +594,51 @@ def main(argv: list[str] | None = None) -> int:
     request_seconds = 0.0
     failed = 0
     startup_seconds = 0.0
+    check_passed = False
+    path_error: str | None = None
+    unavailable_error: str | None = None
+    run_error: str | None = None
+    probe_path: Path | None = None
     try:
-        startup_started = time.perf_counter()
-        wait_for_server(process, port, args.startup_timeout, log_path)
-        startup_seconds = time.perf_counter() - startup_started
-        if watch_done is not None:
-            raw_entries, request_seconds, failed = process_watch(
-                port, images_dir, watch_done, args.timeout
-            )
-        else:
-            print(f"[开始] 共 {len(images)} 张字幕图片")
-            raw_entries, request_seconds, failed = process_ordered(
-                port, images, args.timeout
-            )
+        try:
+            startup_started = time.perf_counter()
+            wait_for_server(process, port, args.startup_timeout, log_path)
+            startup_seconds = time.perf_counter() - startup_started
+            if check_model:
+                probe_path = output.parent / f".ocr_probe_{os.getpid()}.png"
+                write_probe_png(probe_path)
+                clean_ocr_text(
+                    ocr_image(
+                        port,
+                        probe_path,
+                        min(args.timeout, 60.0),
+                        server_cwd,
+                    )
+                )
+                check_passed = True
+                print("[预检] CrispEmbed/GLM-OCR 模型加载成功")
+            elif watch_done is not None:
+                raw_entries, request_seconds, failed = process_watch(
+                    port,
+                    images_dir,
+                    watch_done,
+                    args.timeout,
+                    server_cwd,
+                )
+            else:
+                print(f"[开始] 共 {len(images)} 张字幕图片")
+                raw_entries, request_seconds, failed = process_ordered(
+                    port,
+                    images,
+                    args.timeout,
+                    server_cwd,
+                )
+        except NativePathError as exc:
+            path_error = str(exc)
+        except OcrUnavailableError as exc:
+            unavailable_error = str(exc)
+        except Exception as exc:
+            run_error = f"{type(exc).__name__}: {exc}"
     finally:
         if process.poll() is None:
             process.terminate()
@@ -488,6 +648,35 @@ def main(argv: list[str] | None = None) -> int:
                 process.kill()
         server_log.close()
         close_job_object(job)
+        if probe_path is not None:
+            try:
+                probe_path.unlink()
+            except OSError:
+                pass
+
+    if path_error:
+        print(f"[错误] {path_error}")
+        print_server_log_tail(log_path)
+        return 2
+    if unavailable_error:
+        print(f"[错误] {unavailable_error}")
+        print_server_log_tail(log_path)
+        return 2
+    if check_model:
+        if run_error or not check_passed:
+            print(f"[错误] CrispEmbed/GLM-OCR 模型预检失败: {run_error or '未知错误'}")
+            print_server_log_tail(log_path)
+            return 2
+        if not args.keep_server_log:
+            try:
+                log_path.unlink()
+            except OSError:
+                pass
+        return 0
+    if run_error:
+        print(f"[错误] OCR 服务错误: {run_error}")
+        print_server_log_tail(log_path)
+        return 1
 
     entries = merge_entries(raw_entries)
     write_stats(

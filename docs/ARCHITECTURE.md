@@ -25,6 +25,8 @@ HardSubOCR 是一个本地硬字幕 OCR 工具。它不重新编码视频，也�
   └─ 最终 SRT + 运行报告
 ```
 
+OCR worker 启动 CrispEmbed 时，以 CrispEmbed 自己的目录为工作目录，模型和请求图片都使用相对路径，避免原生程序无法处理中文绝对路径的问题。正式的 VideoSubFinder 提取开始前，主程序会调用一次 `--check-model` 预检；预检真正发送一张探测图片，确认 OCR 模型已加载，而不是只依赖 `/health`。
+
 提取与 OCR 可以重叠执行，由 `hardsub_ocr_console.py` 协调；可用 `--no-overlap` 关闭。
 
 ## 模块

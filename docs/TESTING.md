@@ -103,6 +103,22 @@ python src\regression\srt_regression_check.py --update-baseline
 
 不加 `--update-baseline` 时，脚本只读检查，不修改 SRT、报告、自动拆行结果或基线。
 
+## 路径与模型预检测试
+
+建议在发布前覆盖：
+
+- ASCII 安装路径：模型预检成功；
+- 中文安装路径：模型和图片使用相对路径，OCR 成功；
+- 模型文件损坏或不存在：预检在提取前失败，并显示服务端日志；
+- CrispEmbed 服务返回 HTTP 503：立即失败，不继续处理全部图片；
+- 模型目录和图片目录跨盘符时，如果无法构造 ASCII 相对路径，应提前报错。
+
+手动预检命令：
+
+```powershell
+python src\ocr\vsf_glm_ocr.py --check-model -o .\preflight.srt
+```
+
 ## 语言/特殊用例
 
 建议在本地测试中覆盖：

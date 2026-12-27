@@ -21,7 +21,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SRC_DIR = SCRIPT_DIR.parent
@@ -675,6 +675,35 @@ def run_workflow(
         bounds = crop_override
     top, bottom, left, right = bounds
 
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    preflight_prefix = work / "ocr_preflight.srt"
+    say()
+    say("[预检] 正在验证 CrispEmbed/GLM-OCR 模型...")
+    preflight = subprocess.run(
+        [
+            sys.executable,
+            str(OCR_SCRIPT),
+            "--check-model",
+            "-o",
+            str(preflight_prefix),
+        ],
+        env=env,
+    )
+    if preflight.returncode != 0:
+        error("[错误] GLM-OCR 模型预检失败，已停止；尚未开始字幕提取。")
+        error(
+            f"请查看日志: "
+            f"{preflight_prefix.with_suffix('.srt.server.log')}"
+        )
+        return 1
+    preflight_log = work / "ocr_preflight.srt.server.log"
+    if preflight_log.exists():
+        try:
+            preflight_log.unlink()
+        except OSError:
+            pass
+
     try:
         vsf_input, compat_seconds = prepare_vsf_input(video, work, ffmpeg)
     except RuntimeError as exc:
@@ -702,8 +731,6 @@ def run_workflow(
         "-gs", str(HIGH_CFG),
     ]
 
-    env = os.environ.copy()
-    env["PYTHONIOENCODING"] = "utf-8"
     result_srt = work / "result.srt"
     stats_file = work / "ocr_stats.json"
     overlap_note: str | None = None
