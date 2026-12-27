@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from hardsub_ocr_console import (
     APP_VERSION,
+    RELEASES_URL,
+    REPO_URL,
     choose_crop,
     format_duration,
     make_workdir,
@@ -126,8 +128,17 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:
                 pass
 
+    raw_args = sys.argv[1:] if argv is None else argv
+    if len(raw_args) == 1 and raw_args[0] == "--version":
+        say(f"HardSubOCR {APP_VERSION}")
+        say(f"项目地址: {REPO_URL}")
+        say(f"最新版下载: {RELEASES_URL}")
+        return 0
+
     say(f"HardSubOCR {APP_VERSION} - 批量 OCR")
-    raw_paths = get_video_paths(sys.argv[1:] if argv is None else argv)
+    say(f"项目地址: {REPO_URL}")
+    say(f"最新版下载: {RELEASES_URL}")
+    raw_paths = get_video_paths(raw_args)
     if not raw_paths:
         error("未提供视频文件或文件夹。")
         return 1

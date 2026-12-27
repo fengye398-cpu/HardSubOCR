@@ -8,8 +8,12 @@
 - 全程本地处理，不上传视频、不联网
 - 仅依赖 Python 标准库；外部程序单独准备
 
-当前开源版本：**0.1.2**
+当前开源版本：**0.1.2**  
+项目地址：[https://github.com/fengye398-cpu/HardSubOCR](https://github.com/fengye398-cpu/HardSubOCR)  
+最新版下载：[https://github.com/fengye398-cpu/HardSubOCR/releases](https://github.com/fengye398-cpu/HardSubOCR/releases)  
 许可证：**Apache-2.0**
+
+程序每次运行都会在启动横幅显示当前版本号、项目地址和最新版下载地址。
 
 ## 功能
 
@@ -184,7 +188,7 @@ python src/entry/hardsub_ocr_console.py --version
 ## 常用参数
 
 ```text
---version              显示 HardSubOCR 版本
+--version              显示版本号、项目地址和最新版下载地址
 --crop 上,下,左,右      直接指定有效裁剪区域，跳过交互式选择
 --no-reveal            完成后不打开输出目录
 --no-overlap           关闭提取与 OCR 并行，便于排查问题

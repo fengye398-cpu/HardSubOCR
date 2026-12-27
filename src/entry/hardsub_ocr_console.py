@@ -22,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 
 APP_VERSION = "0.1.2"
+REPO_URL = "https://github.com/fengye398-cpu/HardSubOCR"
+RELEASES_URL = f"{REPO_URL}/releases"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SRC_DIR = SCRIPT_DIR.parent
@@ -650,6 +652,8 @@ def run_workflow(
 
     say("=" * 60)
     say(f" HardSubOCR {APP_VERSION}")
+    say(f" 项目地址: {REPO_URL}")
+    say(f" 最新版下载: {RELEASES_URL}")
     say(" 硬字幕 OCR（VideoSubFinder + CrispEmbed GLM-OCR）")
     say(f" 输入视频: {video}")
     say(f" FFmpeg: {ffmpeg}")
@@ -1023,6 +1027,12 @@ def main() -> int:
             except Exception:
                 pass
 
+    if "--version" in sys.argv[1:]:
+        say(f"HardSubOCR {APP_VERSION}")
+        say(f"项目地址: {REPO_URL}")
+        say(f"最新版下载: {RELEASES_URL}")
+        return 0
+
     if len(sys.argv) < 2 or not sys.argv[1].strip():
         error("请把视频文件拖到批处理上运行。")
         return 1
@@ -1033,7 +1043,11 @@ def main() -> int:
     parser.add_argument(
         "--version",
         action="version",
-        version=f"HardSubOCR {APP_VERSION}",
+        version=(
+            f"HardSubOCR {APP_VERSION}\n"
+            f"项目地址: {REPO_URL}\n"
+            f"最新版下载: {RELEASES_URL}"
+        ),
     )
     parser.add_argument("video", help="视频文件")
     parser.add_argument(
