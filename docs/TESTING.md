@@ -103,6 +103,18 @@ python src\regression\srt_regression_check.py --update-baseline
 
 不加 `--update-baseline` 时，脚本只读检查，不修改 SRT、报告、自动拆行结果或基线。
 
+## VideoSubFinder 配置选择记录
+
+高召回配置和普通配置的完整 T01–T10 对比、门禁结果和最终选择见：
+
+[VSF_CONFIG_SELECTION.md](VSF_CONFIG_SELECTION.md)
+
+当前默认仍为：
+
+```text
+videosubfinder-cli-windows-x64\settings\general_high_recall.cfg
+```
+
 ## 路径与模型预检测试
 
 建议在发布前覆盖：

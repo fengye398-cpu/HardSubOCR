@@ -126,6 +126,7 @@ docs/
   USAGE.md                       详细使用说明
   ARCHITECTURE.md                工作流与模块说明
   TESTING.md                     测试说明
+  VSF_CONFIG_SELECTION.md        VSF 高召回/普通配置对比与选择记录
 
 licenses/                        第三方许可证和声明
 开始OCR.bat                      单视频 Windows 启动器
@@ -257,6 +258,8 @@ src/regression/srt_regression_check.py
 ```
 
 公开仓库不包含私有测试视频、测试参考 SRT、用例配置和基线文件。配置方式见 [docs/TESTING.md](docs/TESTING.md)。
+
+VideoSubFinder 高召回配置和普通配置的对比及最终选择记录见 [docs/VSF_CONFIG_SELECTION.md](docs/VSF_CONFIG_SELECTION.md)。
 
 基础语法检查：
 
